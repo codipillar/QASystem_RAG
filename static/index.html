@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Document Q&A</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f4f5f7;
+      color: #1a1a2e;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background: #1a1a2e;
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header h1 { font-size: 1.2rem; font-weight: 600; }
+    header span { font-size: 1.4rem; }
+
+    .container {
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* ── Upload panel ───────────────────────────────────── */
+    .panel {
+      background: #fff;
+      border-radius: 10px;
+      padding: 20px 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,.08);
+    }
+    .panel h2 {
+      font-size: .9rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: #666;
+      margin-bottom: 14px;
+    }
+
+    #drop-zone {
+      border: 2px dashed #ccc;
+      border-radius: 8px;
+      padding: 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      color: #555;
+      font-size: .95rem;
+    }
+    #drop-zone.dragover { border-color: #4f6ef7; background: #eef1ff; }
+    #drop-zone input[type="file"] { display: none; }
+    #drop-zone strong { display: block; font-size: 1rem; margin-bottom: 6px; color: #1a1a2e; }
+    #drop-zone small { color: #999; font-size: .8rem; }
+
+    .upload-btn {
+      display: inline-block;
+      margin-top: 12px;
+      padding: 8px 20px;
+      background: #4f6ef7;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: .9rem;
+      transition: background .2s;
+    }
+    .upload-btn:hover { background: #3a58e0; }
+    .upload-btn:disabled { background: #aab4f5; cursor: default; }
+
+    #upload-status {
+      margin-top: 10px;
+      font-size: .85rem;
+      min-height: 18px;
+    }
+    .status-ok   { color: #2e7d32; }
+    .status-err  { color: #c62828; }
+    .status-info { color: #1565c0; }
+
+    /* ── Document list ──────────────────────────────────── */
+    #doc-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    #doc-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f9f9fb;
+      border: 1px solid #e4e6eb;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: .88rem;
+    }
+    #doc-list li .doc-meta { color: #888; font-size: .78rem; margin-left: 8px; }
+    .del-btn {
+      background: none;
+      border: none;
+      color: #e53935;
+      cursor: pointer;
+      font-size: 1rem;
+      padding: 0 4px;
+      line-height: 1;
+      transition: color .15s;
+    }
+    .del-btn:hover { color: #b71c1c; }
+    #no-docs { color: #999; font-size: .88rem; }
+
+    /* ── Q&A panel ──────────────────────────────────────── */
+    #chat {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 420px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .bubble {
+      max-width: 85%;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: .92rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .bubble.user {
+      align-self: flex-end;
+      background: #4f6ef7;
+      color: #fff;
+      border-bottom-right-radius: 3px;
+    }
+    .bubble.assistant {
+      align-self: flex-start;
+      background: #f0f0f5;
+      color: #1a1a2e;
+      border-bottom-left-radius: 3px;
+    }
+    .bubble.assistant .sources {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #d8d8e8;
+      font-size: .78rem;
+      color: #666;
+    }
+    .bubble.error { background: #fdecea; color: #c62828; align-self: flex-start; }
+    .bubble.thinking { background: #f0f0f5; color: #999; font-style: italic; align-self: flex-start; }
+
+    .ask-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    #question-input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #d0d3df;
+      border-radius: 8px;
+      font-size: .95rem;
+      outline: none;
+      transition: border-color .2s;
+    }
+    #question-input:focus { border-color: #4f6ef7; }
+    #ask-btn {
+      padding: 10px 20px;
+      background: #4f6ef7;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: .95rem;
+      font-weight: 600;
+      transition: background .2s;
+      white-space: nowrap;
+    }
+    #ask-btn:hover { background: #3a58e0; }
+    #ask-btn:disabled { background: #aab4f5; cursor: default; }
+
+    /* ── Spinner ────────────────────────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid #bbb;
+      border-top-color: #4f6ef7;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <span>📄</span>
+  <h1>Document Q&amp;A</h1>
+</header>
+
+<div class="container">
+
+  <!-- Upload -->
+  <div class="panel">
+    <h2>1 · Upload Documents</h2>
+    <div id="drop-zone">
+      <input type="file" id="file-input" multiple accept=".pdf,.txt,.md,.docx,.csv" />
+      <strong>Drop files here</strong>
+      <span>or click to browse</span><br/>
+      <small>PDF · TXT · MD · DOCX · CSV · max 20 MB each</small>
+      <br/>
+      <button class="upload-btn" id="browse-btn" type="button">Browse files</button>
+    </div>
+    <div id="upload-status"></div>
+  </div>
+
+  <!-- Document list -->
+  <div class="panel">
+    <h2>2 · Uploaded Documents</h2>
+    <p id="no-docs">No documents uploaded yet.</p>
+    <ul id="doc-list"></ul>
+  </div>
+
+  <!-- Q&A -->
+  <div class="panel" style="flex:1; display:flex; flex-direction:column; gap:14px;">
+    <h2>3 · Ask a Question</h2>
+    <div id="chat"></div>
+    <div class="ask-row">
+      <input id="question-input" type="text" placeholder="Ask something about your documents…" autocomplete="off" />
+      <button id="ask-btn" type="button">Ask</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let docs = [];
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const qs  = (sel) => document.querySelector(sel);
+const el  = (tag, props={}) => Object.assign(document.createElement(tag), props);
+
+function setUploadStatus(msg, type="info") {
+  const s = qs("#upload-status");
+  s.className = `status-${type}`;
+  s.textContent = msg;
+}
+
+function renderDocs() {
+  const list  = qs("#doc-list");
+  const empty = qs("#no-docs");
+  list.innerHTML = "";
+  if (docs.length === 0) { empty.style.display = ""; return; }
+  empty.style.display = "none";
+  docs.forEach(d => {
+    const li   = el("li");
+    const name = el("span", { textContent: d.name });
+    const meta = el("span", { className: "doc-meta", textContent: `${d.chunk_count} chunks` });
+    const btn  = el("button", { className: "del-btn", textContent: "✕", title: "Remove" });
+    btn.onclick = () => deleteDoc(d.id);
+    li.append(name, meta, btn);
+    list.appendChild(li);
+  });
+}
+
+async function loadDocs() {
+  const r = await fetch("/documents");
+  docs = await r.json();
+  renderDocs();
+}
+
+// ── Upload ────────────────────────────────────────────────────────────────────
+async function uploadFiles(files) {
+  if (!files.length) return;
+  setUploadStatus("Uploading…", "info");
+  const results = [];
+  for (const file of files) {
+    const fd = new FormData();
+    fd.append("file", file);
+    try {
+      const r   = await fetch("/upload", { method: "POST", body: fd });
+      const data = await r.json();
+      if (!r.ok) { results.push(`❌ ${file.name}: ${data.detail}`); }
+      else       { results.push(`✓ ${file.name} (${data.chunks} chunks)`); }
+    } catch (e) {
+      results.push(`❌ ${file.name}: network error`);
+    }
+  }
+  setUploadStatus(results.join("  ·  "), results.some(r => r.startsWith("❌")) ? "err" : "ok");
+  await loadDocs();
+}
+
+// Drop-zone
+const dropZone  = qs("#drop-zone");
+const fileInput = qs("#file-input");
+const browseBtn = qs("#browse-btn");
+
+browseBtn.onclick = () => fileInput.click();
+dropZone.onclick  = (e) => { if (e.target !== browseBtn) fileInput.click(); };
+
+fileInput.onchange = () => uploadFiles([...fileInput.files]);
+
+dropZone.ondragover = (e) => { e.preventDefault(); dropZone.classList.add("dragover"); };
+dropZone.ondragleave = ()  => dropZone.classList.remove("dragover");
+dropZone.ondrop = (e) => {
+  e.preventDefault();
+  dropZone.classList.remove("dragover");
+  uploadFiles([...e.dataTransfer.files]);
+};
+
+// ── Delete doc ────────────────────────────────────────────────────────────────
+async function deleteDoc(id) {
+  await fetch(`/documents/${id}`, { method: "DELETE" });
+  await loadDocs();
+}
+
+// ── Chat ──────────────────────────────────────────────────────────────────────
+const chat    = qs("#chat");
+const qInput  = qs("#question-input");
+const askBtn  = qs("#ask-btn");
+
+function addBubble(text, role, sources=[]) {
+  const div = el("div", { className: `bubble ${role}` });
+  div.textContent = text;
+  if (sources.length) {
+    const src = el("div", { className: "sources" });
+    src.textContent = "📎 Sources: " + sources.map(s => s.name).join(", ");
+    div.appendChild(src);
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+async function askQuestion() {
+  const q = qInput.value.trim();
+  if (!q) return;
+
+  qInput.value = "";
+  addBubble(q, "user");
+
+  // Thinking indicator
+  const thinking = el("div", { className: "bubble thinking" });
+  thinking.innerHTML = '<span class="spinner"></span>Searching documents…';
+  chat.appendChild(thinking);
+  chat.scrollTop = chat.scrollHeight;
+
+  askBtn.disabled  = true;
+  qInput.disabled  = true;
+
+  try {
+    const r    = await fetch("/ask", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ question: q }),
+    });
+    const data = await r.json();
+    thinking.remove();
+
+    if (!r.ok) {
+      addBubble(`Error: ${data.detail}`, "error");
+    } else {
+      addBubble(data.answer, "assistant", data.sources || []);
+    }
+  } catch (e) {
+    thinking.remove();
+    addBubble("Network error — is the server running?", "error");
+  } finally {
+    askBtn.disabled = false;
+    qInput.disabled = false;
+    qInput.focus();
+  }
+}
+
+askBtn.onclick = askQuestion;
+qInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); askQuestion(); }
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+loadDocs();
+</script>
+</body>
+</html>
